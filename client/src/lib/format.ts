@@ -20,10 +20,10 @@ export function formatSigned(value: number, digits = 1): string {
 }
 
 export function riskBand(risk: number): { label: string; tone: string; bar: string } {
-  if (risk >= 70) return { label: 'Critical', tone: 'text-rose-300', bar: 'bg-rose-400' };
-  if (risk >= 45) return { label: 'Elevated', tone: 'text-amber-300', bar: 'bg-amber-400' };
-  if (risk >= 25) return { label: 'Watch', tone: 'text-sky-300', bar: 'bg-sky-400' };
-  return { label: 'Nominal', tone: 'text-emerald-300', bar: 'bg-emerald-400' };
+  if (risk >= 70) return { label: 'Critical', tone: 'text-danger', bar: 'bg-danger' };
+  if (risk >= 45) return { label: 'Elevated', tone: 'text-caution', bar: 'bg-caution' };
+  if (risk >= 25) return { label: 'Watch', tone: 'text-info', bar: 'bg-info' };
+  return { label: 'Nominal', tone: 'text-positive', bar: 'bg-positive' };
 }
 
 const CRITICAL_STATUSES = new Set(['anomalous', 'critical', 'endangered', 'compromised']);
@@ -37,16 +37,16 @@ export function statusLevel(status: string): 'critical' | 'warning' | 'good' {
 
 export function statusTone(status: string): string {
   const level = statusLevel(status);
-  if (level === 'critical') return 'border-rose-400/30 bg-rose-400/10 text-rose-200';
-  if (level === 'warning') return 'border-amber-400/30 bg-amber-400/10 text-amber-200';
-  return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200';
+  if (level === 'critical') return 'border-danger/30 bg-danger/10 text-danger';
+  if (level === 'warning') return 'border-caution/30 bg-caution/10 text-caution';
+  return 'border-positive/30 bg-positive/10 text-positive';
 }
 
 export function severityTone(severity: string): string {
-  if (severity === 'critical') return 'border-rose-400/40 bg-rose-400/15 text-rose-200';
-  if (severity === 'high') return 'border-orange-400/40 bg-orange-400/10 text-orange-200';
-  if (severity === 'medium') return 'border-amber-400/40 bg-amber-400/10 text-amber-200';
-  return 'border-sky-400/40 bg-sky-400/10 text-sky-200';
+  if (severity === 'critical') return 'border-danger/40 bg-danger/15 text-danger';
+  if (severity === 'high') return 'border-caution/40 bg-caution/10 text-caution';
+  if (severity === 'medium') return 'border-caution/40 bg-caution/10 text-caution';
+  return 'border-info/40 bg-info/10 text-info';
 }
 
 export async function copyText(value: string): Promise<boolean> {

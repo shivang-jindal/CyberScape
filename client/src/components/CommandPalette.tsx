@@ -7,6 +7,7 @@ import { NAV_ITEMS, PRODUCT } from '@cyberscape/shared';
 
 import { apiGet, buildQuery } from '../lib/api';
 import { cx } from '../lib/format';
+import { useModal } from '../lib/useModal';
 import type { CatalogResponse } from '../lib/types';
 
 interface Row {
@@ -21,6 +22,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useModal<HTMLDivElement>(open, onClose);
   const navigate = useNavigate();
 
   const catalog = useQuery({
@@ -74,10 +76,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      } else if (event.key === 'ArrowDown') {
+      if (event.key === 'ArrowDown') {
         event.preventDefault();
         setActive((index) => (rows.length ? (index + 1) % rows.length : 0));
       } else if (event.key === 'ArrowUp') {
@@ -98,11 +97,19 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   if (!open) return null;
 
+  const activeRow = rows[active];
+
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div
+      ref={dialogRef}
+      className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+    >
       <button
         type="button"
-        className="absolute inset-0 cursor-default bg-slate-950/75 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-scrim"
         aria-label="Close command palette"
         onClick={onClose}
       />
@@ -115,53 +122,70 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             onChange={(event) => setQuery(event.target.value)}
             placeholder={`Search ${PRODUCT.entityLabel}, regions, or pages…`}
             aria-label={`Search ${PRODUCT.entityLabel} and pages`}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-results"
+            aria-autocomplete="list"
+            aria-activedescendant={activeRow ? `palette-${activeRow.id}` : undefined}
             className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
           />
-          <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">ESC</kbd>
+          <kbd className="rounded border border-line px-1.5 py-0.5 font-mono text-3xs text-ink-faint">ESC</kbd>
         </div>
 
         <div className="max-h-[52vh] overflow-y-auto p-2">
           {rows.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-ink-muted">No matches. Try a category or region.</p>
+            <p className="px-3 py-8 text-center text-sm text-ink-muted" role="status">
+              No matches. Try a category or region.
+            </p>
           ) : (
-            <ul role="listbox" aria-label="Command results">
+            <ul id="palette-results" role="listbox" aria-label="Command results" className="space-y-0.5">
               {rows.map((row, index) => (
-                <li key={row.id} role="option" aria-selected={index === active}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => {
-                      navigate(row.path);
-                      onClose();
-                    }}
+                <li
+                  key={row.id}
+                  id={`palette-${row.id}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseEnter={() => setActive(index)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    navigate(row.path);
+                    onClose();
+                  }}
+                  className={cx(
+                    'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
+                    index === active ? 'bg-brand-500/12 text-ink' : 'text-ink-muted hover:bg-hover'
+                  )}
+                >
+                  <span
                     className={cx(
-                      'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
-                      index === active ? 'bg-brand-500/12 text-ink' : 'text-ink-muted hover:bg-white/5'
+                      'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
+                      row.kind === 'entity'
+                        ? 'border-brand-400/30 bg-brand-400/10 text-brand-300'
+                        : 'border-line bg-surface-raised text-ink-muted'
                     )}
                   >
-                    <span
-                      className={cx(
-                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
-                        row.kind === 'entity'
-                          ? 'border-brand-400/30 bg-brand-400/10 text-brand-300'
-                          : 'border-line bg-white/5 text-ink-muted'
-                      )}
-                    >
-                      {row.kind === 'entity' ? <Globe2 className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{row.label}</span>
-                      <span className="block truncate text-[11px] text-ink-faint">{row.hint}</span>
-                    </span>
-                    {index === active ? <CornerDownLeft className="h-3.5 w-3.5 text-ink-faint" /> : <ArrowRight className="h-3.5 w-3.5 opacity-0" />}
-                  </button>
+                    {row.kind === 'entity' ? (
+                      <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{row.label}</span>
+                    <span className="block truncate text-2xs text-ink-faint">{row.hint}</span>
+                  </span>
+                  {index === active ? (
+                    <CornerDownLeft className="h-3.5 w-3.5 text-ink-faint" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight className="h-3.5 w-3.5 opacity-0" aria-hidden="true" />
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-[10px] text-ink-faint">
+        <div className="flex items-center justify-between border-t border-line px-4 py-2 text-3xs text-ink-faint">
           <span>↑ ↓ to move · Enter to open</span>
           <span>{catalog.data ? `${catalog.data.total} ${PRODUCT.entityLabel} indexed` : 'Indexing…'}</span>
         </div>

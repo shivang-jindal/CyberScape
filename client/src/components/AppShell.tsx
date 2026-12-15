@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -51,6 +51,7 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const density = useAppStore((state) => state.density);
   const setDensity = useAppStore((state) => state.setDensity);
@@ -71,6 +72,7 @@ export function AppShell() {
     if (!mobileOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    mobileNavRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMobileOpen(false);
     };
@@ -115,19 +117,18 @@ export function AppShell() {
 
       <aside
         className={cx(
-          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface-sunken/95 backdrop-blur lg:flex',
+          'fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-surface-sunken lg:flex',
           collapsed ? 'w-[76px]' : 'w-64'
         )}
       >
         <div className={cx('flex h-16 items-center gap-2.5 border-b border-line px-4', collapsed && 'justify-center px-2')}>
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 shadow-[0_0_24px_-4px_var(--color-brand-500)]">
-            <Network className="h-5 w-5 text-[#04141d]" />
-            <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300 ring-2 ring-surface-sunken" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500">
+            <Network className="h-5 w-5 text-on-brand" aria-hidden="true" />
           </div>
           {!collapsed ? (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight text-ink">{PRODUCT.name}</p>
-              <p className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">{PRODUCT.engineLabel}</p>
+              <p className="truncate font-mono text-3xs uppercase tracking-[0.16em] text-ink-faint">{PRODUCT.engineLabel}</p>
             </div>
           ) : null}
         </div>
@@ -147,7 +148,7 @@ export function AppShell() {
                     collapsed && 'justify-center px-2',
                     isActive
                       ? 'bg-brand-500/10 text-brand-200'
-                      : 'text-ink-muted hover:bg-white/5 hover:text-ink'
+                      : 'text-ink-muted hover:bg-hover hover:text-ink'
                   )
                 }
               >
@@ -167,21 +168,21 @@ export function AppShell() {
           <div className="border-t border-line p-3">
             <div className="rounded-xl border border-line bg-surface p-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Engine</span>
+                <span className="text-3xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Engine</span>
                 <span
                   className={cx(
-                    'inline-flex items-center gap-1 text-[10px] font-semibold',
-                    online ? 'text-emerald-300' : 'text-amber-300'
+                    'inline-flex items-center gap-1 text-3xs font-semibold',
+                    online ? 'text-positive' : 'text-caution'
                   )}
                 >
-                  <span className={cx('h-1.5 w-1.5 rounded-full', online ? 'bg-emerald-400' : 'bg-amber-400')} />
+                  <span className={cx('h-1.5 w-1.5 rounded-full', online ? 'bg-positive' : 'bg-caution')} aria-hidden="true" />
                   {online ? 'online' : 'offline'}
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[11px] text-ink-muted">
+              <p className="mt-2 font-mono text-2xs text-ink-muted">
                 {version.data ? `${version.data.name} v${version.data.version}` : 'waiting for api…'}
               </p>
-              <p className="mt-0.5 font-mono text-[10px] text-ink-faint">deterministic · saved on this server</p>
+              <p className="mt-0.5 font-mono text-3xs text-ink-faint">deterministic · saved on this server</p>
             </div>
           </div>
         ) : null}
@@ -194,7 +195,7 @@ export function AppShell() {
             className={cx('btn btn-ghost px-2', collapsed && 'w-full')}
             aria-label="View source on GitHub"
           >
-            <Github className="h-4 w-4" />
+            <Github className="h-4 w-4" aria-hidden="true" />
             {!collapsed ? <span className="text-xs">Source</span> : null}
           </a>
           <button
@@ -202,14 +203,15 @@ export function AppShell() {
             onClick={() => setCollapsed((value) => !value)}
             className="btn btn-ghost px-2"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {collapsed ? <ChevronRight className="h-4 w-4" aria-hidden="true" /> : <ChevronLeft className="h-4 w-4" aria-hidden="true" />}
           </button>
         </div>
       </aside>
 
       <div className={cx('flex min-h-screen flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[76px]' : 'lg:pl-64')}>
-        <header className="sticky top-0 z-30 border-b border-line bg-surface-sunken/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface-sunken">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button
               type="button"
@@ -223,7 +225,7 @@ export function AppShell() {
             </button>
 
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-faint">
+              <p className="text-3xs font-semibold uppercase tracking-[0.16em] text-ink-faint">
                 {PRODUCT.tagline.split('—')[0]?.trim()}
               </p>
               <h1 className="truncate text-sm font-semibold text-ink">{pageTitle}</h1>
@@ -236,9 +238,9 @@ export function AppShell() {
                 className="hidden items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-muted transition-colors hover:border-brand-400/40 hover:text-ink sm:flex"
                 aria-label="Open command palette"
               >
-                <Command className="h-3.5 w-3.5" />
+                <Command className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Jump to…</span>
-                <kbd className="ml-2 rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-[10px] text-ink-faint">
+                <kbd className="ml-2 rounded border border-line bg-surface-sunken px-1.5 py-0.5 font-mono text-3xs text-ink-faint">
                   Ctrl K
                 </kbd>
               </button>
@@ -249,7 +251,7 @@ export function AppShell() {
                 className="btn btn-ghost px-2 sm:hidden"
                 aria-label="Open command palette"
               >
-                <Command className="h-4 w-4" />
+                <Command className="h-4 w-4" aria-hidden="true" />
               </button>
 
               <div className="hidden items-center gap-1 rounded-lg border border-line bg-surface p-0.5 md:flex" role="group" aria-label="Card density">
@@ -260,7 +262,7 @@ export function AppShell() {
                     onClick={() => setDensity(mode)}
                     aria-pressed={density === mode}
                     className={cx(
-                      'rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition-colors',
+                      'rounded-md px-2 py-1 text-3xs font-semibold uppercase tracking-wide transition-colors',
                       density === mode ? 'bg-brand-500/15 text-brand-200' : 'text-ink-faint hover:text-ink'
                     )}
                   >
@@ -271,15 +273,15 @@ export function AppShell() {
 
               <span
                 className={cx(
-                  'hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide sm:inline-flex',
+                  'hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-3xs font-semibold uppercase tracking-wide sm:inline-flex',
                   online
-                    ? 'border-emerald-400/25 bg-emerald-400/5 text-emerald-200'
-                    : 'border-amber-400/25 bg-amber-400/5 text-amber-200'
+                    ? 'border-positive/25 bg-positive/5 text-positive'
+                    : 'border-caution/25 bg-caution/5 text-caution'
                 )}
                 title={online ? 'API reachable' : 'API not reachable'}
               >
-                <Activity className="h-3 w-3" />
-                {online ? 'linked' : 'demo'}
+                <Activity className="h-3 w-3" aria-hidden="true" />
+                {online ? 'API online' : 'API offline'}
               </span>
             </div>
           </div>
@@ -291,7 +293,7 @@ export function AppShell() {
           </div>
         </main>
 
-        <footer className="border-t border-line px-4 py-4 text-[11px] text-ink-faint sm:px-6">
+        <footer className="border-t border-line px-4 py-4 text-2xs text-ink-faint sm:px-6">
           <div className="mx-auto flex max-w-[1440px] flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
               {PRODUCT.name} · {PRODUCT.tagline}
@@ -305,20 +307,26 @@ export function AppShell() {
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-scrim"
             aria-label="Close navigation"
             onClick={() => setMobileOpen(false)}
           />
-          <nav id="mobile-navigation" className="absolute inset-y-0 left-0 w-72 max-w-[88vw] overflow-y-auto border-r border-line bg-surface-sunken p-4 shadow-2xl" aria-label="Mobile navigation">
+          <nav
+            id="mobile-navigation"
+            ref={mobileNavRef}
+            tabIndex={-1}
+            className="absolute inset-y-0 left-0 w-72 max-w-[88vw] overflow-y-auto border-r border-line bg-surface-sunken p-4 shadow-2xl outline-none"
+            aria-label="Mobile navigation"
+          >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500">
-                  <Network className="h-4 w-4 text-[#04141d]" />
+                  <Network className="h-4 w-4 text-on-brand" aria-hidden="true" />
                 </div>
                 <span className="text-sm font-semibold">{PRODUCT.name}</span>
               </div>
               <button type="button" onClick={() => setMobileOpen(false)} className="btn btn-ghost px-2" aria-label="Close navigation">
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-1">
@@ -332,11 +340,11 @@ export function AppShell() {
                     className={({ isActive }) =>
                       cx(
                         'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium',
-                        isActive ? 'bg-brand-500/12 text-brand-200' : 'text-ink-muted hover:bg-white/5 hover:text-ink'
+                        isActive ? 'bg-brand-500/12 text-brand-200' : 'text-ink-muted hover:bg-hover hover:text-ink'
                       )
                     }
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-4 w-4" aria-hidden="true" />
                     {item.label}
                   </NavLink>
                 );

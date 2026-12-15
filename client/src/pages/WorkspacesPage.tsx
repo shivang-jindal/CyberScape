@@ -9,6 +9,7 @@ import {
   FileText,
   FlaskConical,
   FolderPlus,
+  Loader2,
   Pencil,
   Save,
   Trash2,
@@ -22,7 +23,7 @@ import { downloadJson, downloadText, timeAgo } from '../lib/format';
 import { useToast } from '../components/Toast';
 import { TimelineChart } from '../components/TimelineChart';
 import { Gauge } from '../components/Gauge';
-import { ErrorNote, Panel, SectionHeading, Spinner } from '../components/ui';
+import { ErrorNote, EmptyState, Field, Panel, SectionHeading, Spinner } from '../components/ui';
 
 type SavedRun = { id: string; scenario: string; result: unknown; createdAt: string };
 type StudyProject = {
@@ -84,13 +85,19 @@ function RunDetail({ result }: { result: unknown }) {
             value={simulation.impactScore}
             label="impact"
             size={82}
-            tone={simulation.impactScore >= 70 ? '#fb7185' : simulation.impactScore >= 45 ? '#fbbf24' : '#34d399'}
+            tone={
+              simulation.impactScore >= 70
+                ? 'var(--color-danger)'
+                : simulation.impactScore >= 45
+                  ? 'var(--color-caution)'
+                  : 'var(--color-positive)'
+            }
           />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-semibold text-ink">
               {simulation.actionLabel} on {simulation.targetName}
             </p>
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-2xs text-ink-muted">
               Seed <span className="font-mono">{simulation.seed ?? 'target-derived'}</span> · {simulation.timeline.length}{' '}
               checkpoints · {last?.hour ?? 0}h horizon
             </p>
@@ -105,10 +112,10 @@ function RunDetail({ result }: { result: unknown }) {
         <TimelineChart points={simulation.timeline} />
         {simulation.recommendations.length > 0 ? (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Recommended actions</p>
+            <p className="text-3xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Recommended actions</p>
             <ol className="mt-1 space-y-1">
               {simulation.recommendations.map((recommendation, index) => (
-                <li key={recommendation} className="text-[11px] leading-relaxed text-ink-muted">
+                <li key={recommendation} className="text-2xs leading-relaxed text-ink-muted">
                   {index + 1}. {recommendation}
                 </li>
               ))}
@@ -121,7 +128,7 @@ function RunDetail({ result }: { result: unknown }) {
 
   if (bgp) {
     return (
-      <div className="mt-2 grid gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3 text-[11px] text-ink-muted sm:grid-cols-3">
+      <div className="mt-2 grid gap-2 rounded-lg border border-line bg-surface-sunken/60 p-3 text-2xs text-ink-muted sm:grid-cols-3">
         <span>
           Resource <span className="block font-mono text-ink">{bgp.resource}</span>
         </span>
@@ -137,7 +144,7 @@ function RunDetail({ result }: { result: unknown }) {
   }
 
   return (
-    <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-surface-sunken/60 p-3 text-[10px] text-ink-muted">
+    <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-line bg-surface-sunken/60 p-3 text-3xs text-ink-muted">
       {JSON.stringify(result, null, 2)}
     </pre>
   );
@@ -152,8 +159,12 @@ export function WorkspacesPage() {
   const [editSeed, setEditSeed] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [expandedRun, setExpandedRun] = useState<string | null>(null);
+  const [createAttempted, setCreateAttempted] = useState(false);
   const { addToast } = useToast();
   const client = useQueryClient();
+
+  const nameError = createAttempted && !name.trim() ? 'Enter a study name.' : undefined;
+  const seedError = createAttempted && !seed.trim() ? 'Enter a scenario seed.' : undefined;
 
   const projects = useQuery({
     queryKey: ['workspaces'],
@@ -236,50 +247,75 @@ export function WorkspacesPage() {
         description="Name the question you want to investigate. Its seed will be used to reproduce each saved scenario."
       >
         <form
+          noValidate
           className="grid gap-3 md:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!name.trim() || !seed.trim()) {
+              setCreateAttempted(true);
+              return;
+            }
             create.mutate();
           }}
         >
-          <label className="label">
-            Study name
+          <Field
+            label="Study name"
+            htmlFor="study-name"
+            required
+            hint="A clear question or location, up to 100 characters."
+            error={nameError}
+          >
             <input
-              className="input mt-1"
+              id="study-name"
+              className="input"
               required
               maxLength={100}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? 'study-name-error' : 'study-name-hint'}
               placeholder="A clear question or location"
             />
-          </label>
-          <label className="label">
-            Scenario seed
+          </Field>
+          <Field
+            label="Scenario seed"
+            htmlFor="study-seed"
+            required
+            hint="Used to reproduce every scenario saved to this study."
+            error={seedError}
+          >
             <input
-              className="input mt-1"
+              id="study-seed"
+              className="input font-mono"
               required
               maxLength={120}
               value={seed}
               onChange={(event) => setSeed(event.target.value)}
+              aria-invalid={Boolean(seedError)}
+              aria-describedby={seedError ? 'study-seed-error' : 'study-seed-hint'}
               placeholder="A reproducible seed"
             />
-          </label>
-          <label className="label md:col-span-2">
-            Assumptions and notes
+          </Field>
+          <Field label="Assumptions and notes" htmlFor="study-notes" className="md:col-span-2" hint="Scope, assumptions, or the decision this study supports (optional).">
             <textarea
-              className="input mt-1 min-h-20"
+              id="study-notes"
+              className="textarea"
               maxLength={2000}
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               placeholder="Scope, assumptions, or decision to support"
             />
-          </label>
+          </Field>
           <div className="md:col-span-2">
-            <button className="btn btn-primary" disabled={create.isPending || !name.trim() || !seed.trim()}>
-              <FolderPlus className="h-4 w-4" />
+            <button className="btn btn-primary" disabled={create.isPending}>
+              <FolderPlus className="h-4 w-4" aria-hidden="true" />
               {create.isPending ? 'Creating…' : 'Create study'}
             </button>
-            {create.isError ? <ErrorNote message={(create.error as Error).message} /> : null}
+            {create.isError ? (
+              <div className="mt-3">
+                <ErrorNote message={(create.error as Error).message} onRetry={() => create.mutate()} />
+              </div>
+            ) : null}
           </div>
         </form>
       </Panel>
@@ -305,10 +341,11 @@ export function WorkspacesPage() {
                     type="button"
                     className="btn btn-ghost px-2"
                     aria-label={`Edit ${project.name}`}
+                    aria-expanded={editingId === project.id}
                     title="Edit study name, seed, or assumptions"
                     onClick={() => (editingId === project.id ? setEditingId(null) : startEditing(project))}
                   >
-                    {editingId === project.id ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+                    {editingId === project.id ? <X className="h-4 w-4" aria-hidden="true" /> : <Pencil className="h-4 w-4" aria-hidden="true" />}
                   </button>
                   <button
                     type="button"
@@ -318,7 +355,11 @@ export function WorkspacesPage() {
                     disabled={report.isPending}
                     onClick={() => report.mutate(project)}
                   >
-                    <FileText className="h-4 w-4" />
+                    {report.isPending && report.variables?.id === project.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <FileText className="h-4 w-4" aria-hidden="true" />
+                    )}
                   </button>
                   <button
                     className="btn btn-ghost px-2"
@@ -329,7 +370,7 @@ export function WorkspacesPage() {
                       if (window.confirm(`Delete “${project.name}” and all saved runs?`)) remove.mutate(project.id);
                     }}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               }
@@ -345,41 +386,43 @@ export function WorkspacesPage() {
                     });
                   }}
                 >
-                  <label className="label">
-                    Study name
+                  <Field label="Study name" htmlFor={`edit-name-${project.id}`} required>
                     <input
-                      className="input mt-1"
+                      id={`edit-name-${project.id}`}
+                      className="input"
                       required
                       maxLength={100}
                       value={editName}
                       onChange={(event) => setEditName(event.target.value)}
                     />
-                  </label>
-                  <label className="label">
-                    Scenario seed
+                  </Field>
+                  <Field label="Scenario seed" htmlFor={`edit-seed-${project.id}`} required>
                     <input
-                      className="input mt-1"
+                      id={`edit-seed-${project.id}`}
+                      className="input font-mono"
                       required
                       maxLength={120}
                       value={editSeed}
                       onChange={(event) => setEditSeed(event.target.value)}
                     />
-                  </label>
-                  <label className="label md:col-span-2">
-                    Assumptions and notes
+                  </Field>
+                  <Field label="Assumptions and notes" htmlFor={`edit-notes-${project.id}`} className="md:col-span-2">
                     <textarea
-                      className="input mt-1 min-h-20"
+                      id={`edit-notes-${project.id}`}
+                      className="textarea"
                       maxLength={2000}
                       value={editNotes}
                       onChange={(event) => setEditNotes(event.target.value)}
                     />
-                  </label>
+                  </Field>
+                  {update.isError ? (
+                    <div className="md:col-span-2">
+                      <ErrorNote message={(update.error as Error).message} onRetry={() => update.mutate({ id: project.id, patch: { name: editName, seed: editSeed, notes: editNotes } })} />
+                    </div>
+                  ) : null}
                   <div className="flex gap-2 md:col-span-2">
-                    <button
-                      className="btn btn-primary"
-                      disabled={update.isPending || !editName.trim() || !editSeed.trim()}
-                    >
-                      <Save className="h-4 w-4" />
+                    <button className="btn btn-primary" disabled={update.isPending}>
+                      <Save className="h-4 w-4" aria-hidden="true" />
                       {update.isPending ? 'Saving…' : 'Save changes'}
                     </button>
                     <button type="button" className="btn" onClick={() => setEditingId(null)}>
@@ -409,7 +452,7 @@ export function WorkspacesPage() {
                                   {run.scenario}
                                   <span className="ml-2 text-xs text-ink-faint">{timeAgo(run.createdAt)}</span>
                                 </span>
-                                <span className="block text-[10px] text-ink-faint">
+                                <span className="block text-3xs text-ink-faint">
                                   {simulation
                                     ? `Impact ${simulation.impactScore}/100 · ${simulation.targetName}`
                                     : bgp
@@ -425,7 +468,7 @@ export function WorkspacesPage() {
                                     aria-label={`Replay ${run.scenario}`}
                                     title="Replay this scenario in the simulator"
                                   >
-                                    <FlaskConical className="h-3.5 w-3.5" />
+                                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
                                   </Link>
                                 ) : null}
                                 <button
@@ -435,7 +478,7 @@ export function WorkspacesPage() {
                                   title="Export this run as JSON"
                                   onClick={() => downloadJson(`study-run-${run.id}.json`, run.result)}
                                 >
-                                  <Download className="h-3.5 w-3.5" />
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
@@ -443,17 +486,22 @@ export function WorkspacesPage() {
                                   aria-label={`Remove ${run.scenario}`}
                                   title="Remove this run from the study"
                                   disabled={removeRun.isPending}
-                                  onClick={() => removeRun.mutate({ projectId: project.id, runId: run.id })}
+                                  onClick={() => {
+                                    if (window.confirm(`Remove “${run.scenario}” from this study? This cannot be undone.`)) {
+                                      removeRun.mutate({ projectId: project.id, runId: run.id });
+                                    }
+                                  }}
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-ghost px-2"
                                   aria-label={expanded ? 'Collapse run' : 'Expand run'}
+                                  aria-expanded={expanded}
                                   onClick={() => setExpandedRun(expanded ? null : run.id)}
                                 >
-                                  {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                                  {expanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
                                 </button>
                               </div>
                             </div>
@@ -463,7 +511,7 @@ export function WorkspacesPage() {
                       })}
                     </ul>
                   ) : (
-                    <p className="text-sm text-ink-faint">
+                    <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-ink-faint">
                       No outage exercises saved yet. Choose this study in the simulator after running a scenario.
                     </p>
                   )}
@@ -474,9 +522,20 @@ export function WorkspacesPage() {
         </div>
       ) : (
         <Panel>
-          <p className="py-5 text-center text-sm text-ink-muted">
-            No saved resilience tabletop yet. Create one to preserve its seed, assumptions, and future runs.
-          </p>
+          <EmptyState
+            title="No network studies yet"
+            description="Create a study to preserve its seed, assumptions, and every scenario you run against it."
+            icon={<FolderPlus className="h-5 w-5" aria-hidden="true" />}
+            action={
+              <button
+                type="button"
+                className="btn btn-primary text-xs"
+                onClick={() => document.getElementById('study-name')?.focus()}
+              >
+                Create your first study
+              </button>
+            }
+          />
         </Panel>
       )}
     </div>

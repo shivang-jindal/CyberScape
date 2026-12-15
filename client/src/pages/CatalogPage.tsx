@@ -32,6 +32,7 @@ import { EmptyState, ErrorNote, MetricBar, RiskMeter, Segmented, Spinner, Status
 import { apiGet, apiPost, buildQuery } from '../lib/api';
 import { copyText, cx, downloadJson, formatNumber, riskBand } from '../lib/format';
 import { riskScoreFor } from '../lib/generate';
+import { useModal } from '../lib/useModal';
 import type { CatalogResponse, ShareLinkResponse } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 
@@ -57,6 +58,7 @@ export function CatalogPage() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  const compareDialogRef = useModal<HTMLDivElement>(compareOpen, () => setCompareOpen(false));
   const initialized = useRef(false);
   const compareParam = searchParams.get('compare');
   const entityId = searchParams.get('entity');
@@ -153,6 +155,7 @@ export function CatalogPage() {
     if (filters.sort !== 'name') next.set('sort', filters.sort);
     if (page > 1) next.set('page', String(page));
     setSearchParams(next, { replace: true });
+    addToast({ type: 'success', title: 'View URL updated', message: 'Copy the address bar to share this filtered view.' });
   }
 
   function closeEntity() {
@@ -180,7 +183,7 @@ export function CatalogPage() {
     <div className="space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">{PRODUCT.catalogueName}</p>
+          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-brand-300">{PRODUCT.catalogueName}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Every tracked {PRODUCT.entitySingular}
           </h1>
@@ -191,11 +194,11 @@ export function CatalogPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => updateUrlForShareView()} className="btn text-xs">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             Sync view to URL
           </button>
           <button type="button" onClick={() => share.mutate()} disabled={share.isPending} className="btn text-xs">
-            <Share2 className="h-3.5 w-3.5" />
+            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
             {share.isPending ? 'Encoding…' : 'Share view'}
           </button>
           <button
@@ -210,9 +213,10 @@ export function CatalogPage() {
               });
             }}
             disabled={!catalog.data}
+            title={!catalog.data ? 'Catalogue is still loading' : 'Download the current page as JSON'}
             className="btn btn-primary text-xs"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Export
           </button>
         </div>
@@ -326,9 +330,9 @@ export function CatalogPage() {
               type="button"
               onClick={() => setFavoritesOnly((value) => !value)}
               aria-pressed={favoritesOnly}
-              className={cx('btn text-xs', favoritesOnly && 'border-rose-400/40 bg-rose-400/10 text-rose-200')}
+              className={cx('btn text-xs', favoritesOnly && 'border-brand-400/40 bg-brand-400/10 text-brand-200')}
             >
-              <Heart className={cx('h-3.5 w-3.5', favoritesOnly && 'fill-current')} />
+              <Heart className={cx('h-3.5 w-3.5', favoritesOnly && 'fill-current')} aria-hidden="true" />
               Favourites {favoriteIds.length > 0 ? `(${favoriteIds.length})` : ''}
             </button>
             <Segmented
@@ -341,7 +345,7 @@ export function CatalogPage() {
               ]}
             />
           </div>
-          <p className="text-[11px] text-ink-faint">
+          <p className="text-2xs text-ink-faint" aria-live="polite">
             {catalog.data ? (
               <>
                 <span className="font-semibold text-ink">{catalog.data.total}</span> {PRODUCT.entityLabel} · page{' '}
@@ -377,7 +381,13 @@ export function CatalogPage() {
             ))}
           </div>
           <div className="ml-auto flex gap-1.5">
-            <button type="button" onClick={() => setCompareOpen(true)} disabled={compareIds.length < 2} className="btn btn-primary text-xs">
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              disabled={compareIds.length < 2}
+              title={compareIds.length < 2 ? 'Select at least two entries to compare' : 'Open side-by-side comparison'}
+              className="btn btn-primary text-xs"
+            >
               Compare
             </button>
             <button type="button" onClick={() => setCompareIds([])} className="btn text-xs">
@@ -385,6 +395,10 @@ export function CatalogPage() {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {compareIds.length > 0 && allWorlds.isError ? (
+        <ErrorNote message={(allWorlds.error as Error).message} onRetry={() => allWorlds.refetch()} />
       ) : null}
 
       {catalog.isError ? <ErrorNote message={(catalog.error as Error).message} onRetry={() => catalog.refetch()} /> : null}
@@ -441,7 +455,7 @@ export function CatalogPage() {
 
       {catalog.data && visibleItems.length > 0 && layout === 'list' ? (
         <div className="card overflow-hidden">
-          <div className="hidden grid-cols-[1.5fr_0.8fr_0.8fr_0.6fr_0.7fr_auto] gap-3 border-b border-line px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-faint md:grid">
+          <div className="hidden grid-cols-[1.5fr_0.8fr_0.8fr_0.6fr_0.7fr_auto] gap-3 border-b border-line px-4 py-2 text-3xs font-semibold uppercase tracking-[0.12em] text-ink-faint md:grid">
             <span>{PRODUCT.entitySingularTitle}</span>
             <span>Category</span>
             <span>Region</span>
@@ -459,11 +473,11 @@ export function CatalogPage() {
                     next.set('entity', entity.id);
                     setSearchParams(next);
                   }}
-                  className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition-colors hover:bg-white/[0.03] md:grid-cols-[1.5fr_0.8fr_0.8fr_0.6fr_0.7fr_auto] md:items-center md:gap-3"
+                  className="grid w-full grid-cols-1 gap-2 px-4 py-3 text-left transition-colors hover:bg-hover md:grid-cols-[1.5fr_0.8fr_0.8fr_0.6fr_0.7fr_auto] md:items-center md:gap-3"
                 >
                   <span>
                     <span className="block truncate text-sm font-semibold text-ink">{entity.name}</span>
-                    <span className="block truncate text-[11px] text-ink-faint">{entity.tags.join(' · ')}</span>
+                    <span className="block truncate text-2xs text-ink-faint">{entity.tags.join(' · ')}</span>
                   </span>
                   <span className="hidden text-xs text-ink-muted md:block">{entity.category}</span>
                   <span className="hidden truncate text-xs text-ink-muted md:block">{entity.region}</span>
@@ -471,16 +485,16 @@ export function CatalogPage() {
                     <StatusBadge status={entity.status} />
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/5">
+                    <span className="h-1.5 w-14 overflow-hidden rounded-full bg-track">
                       <span
                         className={cx('block h-full rounded-full', riskBand(riskScoreFor(entity)).bar)}
                         style={{ width: `${riskScoreFor(entity)}%` }}
                       />
                     </span>
-                    <span className="font-mono text-[11px] text-ink-muted">{Math.round(riskScoreFor(entity))}</span>
+                    <span className="font-mono text-2xs text-ink-muted">{Math.round(riskScoreFor(entity))}</span>
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="hidden text-[10px] text-ink-faint md:inline">
+                    <span className="hidden text-3xs text-ink-faint md:inline">
                       {tracked ? `${formatNumber(entity.metrics[tracked.key] ?? 0)} ${tracked.unit}` : null}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-ink-faint" />
@@ -505,6 +519,7 @@ export function CatalogPage() {
                 type="button"
                 onClick={() => setPage(number)}
                 aria-current={number === page ? 'page' : undefined}
+                aria-label={`Page ${number}`}
                 className={cx(
                   'h-8 w-8 rounded-lg border text-xs font-semibold transition-colors',
                   number === page ? 'border-brand-400/50 bg-brand-500/15 text-brand-200' : 'border-line text-ink-muted hover:text-ink'
@@ -524,29 +539,38 @@ export function CatalogPage() {
       <WorldDetailDrawer entityId={entityId} onClose={closeEntity} />
 
       {compareOpen ? (
-        <div className="fixed inset-0 z-[65] flex items-center justify-center px-4 py-8" role="dialog" aria-modal="true" aria-label={`Compare ${PRODUCT.entityLabel}`}>
-          <button type="button" className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm" aria-label="Close comparison" onClick={() => setCompareOpen(false)} />
+        <div
+          ref={compareDialogRef}
+          className="fixed inset-0 z-[65] flex items-center justify-center px-4 py-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Compare ${PRODUCT.entityLabel}`}
+        >
+          <button type="button" className="absolute inset-0 bg-scrim" aria-label="Close comparison" onClick={() => setCompareOpen(false)} />
           <div className="card relative max-h-[86vh] w-full max-w-4xl overflow-y-auto p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-300">Side by side</p>
+                <p className="text-3xs font-semibold uppercase tracking-[0.18em] text-brand-300">Side by side</p>
                 <h2 className="mt-1 text-lg font-semibold text-ink">{PRODUCT.entityLabelTitle} comparison</h2>
                 <p className="text-xs text-ink-muted">All six comparable metrics plus deterministic risk.</p>
               </div>
-              <button type="button" onClick={() => setCompareOpen(false)} className="btn btn-ghost px-2" aria-label="Close comparison">
-                <X className="h-4 w-4" />
+              <button type="button" onClick={() => setCompareOpen(false)} autoFocus className="btn btn-ghost px-2" aria-label="Close comparison">
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[620px] border-collapse text-left text-xs">
+              {allWorlds.isPending ? (
+                <Spinner label={`Resolving ${PRODUCT.entityLabel}…`} />
+              ) : (
+                <table className="w-full min-w-[620px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-line">
-                    <th className="py-2 pr-3 font-semibold text-ink-faint">Signal</th>
+                    <th scope="col" className="py-2 pr-3 font-semibold text-ink-faint">Signal</th>
                     {compareWorlds.map((entity) => (
-                      <th key={entity.id} className="px-3 py-2">
+                      <th key={entity.id} scope="col" className="px-3 py-2">
                         <span className="block font-semibold text-ink">{entity.name}</span>
-                        <span className="block text-[10px] font-normal text-ink-faint">
+                        <span className="block text-3xs font-normal text-ink-faint">
                           {entity.category} · {entity.region}
                         </span>
                       </th>
@@ -555,7 +579,7 @@ export function CatalogPage() {
                 </thead>
                 <tbody>
                   <tr className="border-b border-line/60">
-                    <td className="py-2 pr-3 text-ink-muted">Status</td>
+                    <th scope="row" className="py-2 pr-3 text-left font-normal text-ink-muted">Status</th>
                     {compareWorlds.map((entity) => (
                       <td key={entity.id} className="px-3 py-2">
                         <StatusBadge status={entity.status} />
@@ -563,12 +587,12 @@ export function CatalogPage() {
                     ))}
                   </tr>
                   <tr className="border-b border-line/60">
-                    <td className="py-2 pr-3 text-ink-muted">Risk</td>
+                    <th scope="row" className="py-2 pr-3 text-left font-normal text-ink-muted">Risk</th>
                     {compareWorlds.map((entity) => (
                       <td key={entity.id} className="px-3 py-2">
                         <div className="flex items-center gap-2">
                           <RiskMeter score={riskScoreFor(entity)} size={38} />
-                          <span className={cx('text-[11px] font-semibold', riskBand(riskScoreFor(entity)).tone)}>
+                          <span className={cx('text-2xs font-semibold', riskBand(riskScoreFor(entity)).tone)}>
                             {riskBand(riskScoreFor(entity)).label}
                           </span>
                         </div>
@@ -577,7 +601,7 @@ export function CatalogPage() {
                   </tr>
                   {METRICS.map((metric) => (
                     <tr key={metric.key} className="border-b border-line/60 last:border-0">
-                      <td className="py-2 pr-3 text-ink-muted">{metric.label}</td>
+                      <th scope="row" className="py-2 pr-3 text-left font-normal text-ink-muted">{metric.label}</th>
                       {compareWorlds.map((entity) => (
                         <td key={entity.id} className="px-3 py-2">
                           <MetricBar metric={metric} value={entity.metrics[metric.key] ?? 0} compact />
@@ -587,6 +611,7 @@ export function CatalogPage() {
                   ))}
                 </tbody>
               </table>
+              )}
             </div>
 
             <div className="mt-4 flex flex-wrap justify-end gap-2">
