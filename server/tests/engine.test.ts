@@ -140,6 +140,18 @@ describe('share links', () => {
     expect(decodeShareLink(token)).toEqual({ entityId: target.id, category: target.category });
   });
 
+  it('round-trips a simulation scenario', () => {
+    const token = encodeShareLink({
+      simulation: { action: action.id, targetId: target.id, intensity: 0.9, horizonHours: 48 }
+    });
+    expect(decodeShareLink(token).simulation).toEqual({
+      action: action.id,
+      targetId: target.id,
+      intensity: 0.9,
+      horizonHours: 48
+    });
+  });
+
   it('rejects invalid tokens', () => {
     expect(() => decodeShareLink('garbage')).toThrowError(/not valid/);
   });

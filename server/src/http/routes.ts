@@ -12,6 +12,7 @@ import {
 import { asyncHandler, validateBody, validateQuery } from './middleware.js';
 import { fetchBgpState } from '../providers/ripe.js';
 import { workspaceStore } from '../store/workspaceStore.js';
+import { renderStudyReport, studyReportFilename } from '../domain/studyReport.js';
 import {
   analyticsSummary,
   capabilities,
@@ -66,12 +67,29 @@ const projectInput = z.object({
   notes: z.string().trim().max(2000).default('')
 });
 
+const projectPatchInput = projectInput
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, { message: 'Provide at least one field to update' });
+
 apiRouter.get('/v1/workspaces', asyncHandler(async (_req, res) => {
   res.json({ projects: await workspaceStore.list() });
 }));
 
+apiRouter.get('/v1/workspaces/:id', asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.get(req.params.id ?? '') });
+}));
+
 apiRouter.post('/v1/workspaces', validateBody(projectInput), asyncHandler(async (req, res) => {
   res.status(201).json({ project: await workspaceStore.create(req.body) });
+}));
+
+apiRouter.patch('/v1/workspaces/:id', validateBody(projectPatchInput), asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.update(req.params.id ?? '', req.body) });
+}));
+
+apiRouter.get('/v1/workspaces/:id/report', asyncHandler(async (req, res) => {
+  const project = await workspaceStore.get(req.params.id ?? '');
+  res.json({ filename: studyReportFilename(project), markdown: renderStudyReport(project) });
 }));
 
 apiRouter.delete('/v1/workspaces/:id', asyncHandler(async (req, res) => {
@@ -83,6 +101,10 @@ apiRouter.post('/v1/workspaces/:id/runs', validateBody(simulationRequestSchema),
   const result = simulate(req.body);
   const project = await workspaceStore.addRun(req.params.id ?? '', result.actionLabel, result);
   res.status(201).json({ project, result });
+}));
+
+apiRouter.delete('/v1/workspaces/:id/runs/:runId', asyncHandler(async (req, res) => {
+  res.json({ project: await workspaceStore.removeRun(req.params.id ?? '', req.params.runId ?? '') });
 }));
 
 apiRouter.post(

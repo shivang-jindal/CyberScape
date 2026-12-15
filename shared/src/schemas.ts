@@ -94,11 +94,20 @@ export const chatResponseSchema = z.object({
   })
 });
 
+/** A complete, replayable simulator scenario embedded in a share link. */
+export const simulationShareSchema = simulationRequestSchema.pick({
+  action: true,
+  targetId: true,
+  intensity: true,
+  horizonHours: true
+});
+
 export const shareLinkSchema = z.object({
   entityId: z.string().min(1).optional(),
   category: z.enum(CATEGORIES).optional(),
   q: z.string().trim().max(120).optional(),
-  page: z.number().int().min(1).optional()
+  page: z.number().int().min(1).optional(),
+  simulation: simulationShareSchema.optional()
 });
 
 export const analyticsSummarySchema = z.object({
@@ -123,4 +132,5 @@ export type SimulationResult = z.infer<typeof simulationResultSchema>;
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 export type ChatResponse = z.infer<typeof chatResponseSchema>;
 export type ShareLink = z.infer<typeof shareLinkSchema>;
+export type SimulationShare = z.infer<typeof simulationShareSchema>;
 export type AnalyticsSummary = z.infer<typeof analyticsSummarySchema>;

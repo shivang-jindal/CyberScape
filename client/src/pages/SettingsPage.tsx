@@ -66,6 +66,17 @@ export function SettingsPage() {
     setDecoding(true);
     try {
       const { payload } = await apiGet<{ payload: ShareLinkPayload }>(`/share-links/${encodeURIComponent(clean)}`);
+      if (payload.simulation) {
+        const simulation = new URLSearchParams({
+          action: payload.simulation.action,
+          target: payload.simulation.targetId,
+          intensity: String(payload.simulation.intensity),
+          horizon: String(payload.simulation.horizonHours)
+        });
+        navigate(`/simulator?${simulation.toString()}`);
+        addToast({ type: 'success', title: 'Share link decoded', message: 'Opening the encoded simulator scenario.' });
+        return;
+      }
       const query = new URLSearchParams();
       if (payload.entityId) query.set('entity', payload.entityId);
       if (payload.category) query.set('category', payload.category);

@@ -10,6 +10,7 @@ import {
   FolderOpen,
   Gauge as GaugeIcon,
   History,
+  Link2,
   Play,
   RotateCcw,
   Sparkles,
@@ -32,7 +33,7 @@ import { useToast } from '../components/Toast';
 import { ErrorNote, Panel, SectionHeading, Spinner, StatusBadge } from '../components/ui';
 import { apiGet, apiPost, buildQuery } from '../lib/api';
 import { copyText, cx, downloadJson, formatMetric, severityTone, timeAgo } from '../lib/format';
-import type { CatalogResponse } from '../lib/types';
+import type { CatalogResponse, ShareLinkResponse } from '../lib/types';
 import { useAppStore } from '../store/appStore';
 
 const SEVERITY_TEXT: Record<SimulationAction['severity'], string> = {
@@ -51,8 +52,14 @@ export function SimulatorPage() {
   const defaultAction = ACTIONS[0]?.id ?? '';
   const [action, setAction] = useState(() => prefill?.action ?? searchParams.get('action') ?? defaultAction);
   const [targetId, setTargetId] = useState(() => prefill?.targetId ?? searchParams.get('target') ?? '');
-  const [intensity, setIntensity] = useState(0.6);
-  const [horizon, setHorizon] = useState(24);
+  const [intensity, setIntensity] = useState(() => {
+    const value = Number(searchParams.get('intensity') ?? '0.6');
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.6;
+  });
+  const [horizon, setHorizon] = useState(() => {
+    const value = Math.round(Number(searchParams.get('horizon') ?? '24'));
+    return Number.isFinite(value) ? Math.min(72, Math.max(1, value)) : 24;
+  });
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [history, setHistory] = useState<SimulationResult[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
@@ -105,6 +112,23 @@ export function SimulatorPage() {
     }),
     onSuccess: () => { void workspaces.refetch(); addToast({ type: 'success', title: 'Scenario saved', message: 'The report is now part of this study.' }); },
     onError: (error: Error) => addToast({ type: 'error', title: 'Could not save scenario', message: error.message })
+  });
+
+  const shareScenario = useMutation({
+    mutationFn: () =>
+      apiPost<ShareLinkResponse>('/share-links', {
+        simulation: { action, targetId, intensity, horizonHours: horizon }
+      }),
+    onSuccess: async (data) => {
+      const url = `${window.location.origin}/?share=${encodeURIComponent(data.token)}`;
+      const ok = await copyText(url);
+      addToast({
+        type: ok ? 'success' : 'info',
+        title: ok ? 'Scenario link copied' : 'Scenario link created',
+        message: ok ? 'Anyone with the link opens this exact simulator scenario.' : url
+      });
+    },
+    onError: (error: Error) => addToast({ type: 'error', title: 'Could not create scenario link', message: error.message })
   });
 
   const selectedAction = useMemo(() => ACTIONS.find((item) => item.id === action) ?? ACTIONS[0], [action]);
@@ -254,6 +278,15 @@ export function SimulatorPage() {
               <button type="button" onClick={() => simulation.mutate()} disabled={!canSubmit} className="btn btn-primary w-full">
                 <Play className="h-4 w-4" />
                 {simulation.isPending ? 'Running simulation…' : 'Run simulation'}
+              </button>
+              <button
+                type="button"
+                onClick={() => shareScenario.mutate()}
+                disabled={!targetId || shareScenario.isPending}
+                className="btn w-full"
+              >
+                <Link2 className="h-4 w-4" />
+                {shareScenario.isPending ? 'Creating link…' : 'Copy scenario link'}
               </button>
               {simulation.isError ? <ErrorNote message={(simulation.error as Error).message} onRetry={() => simulation.mutate()} /> : null}
             </div>

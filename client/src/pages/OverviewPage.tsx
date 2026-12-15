@@ -62,10 +62,21 @@ export function OverviewPage() {
     handledShare.current = true;
     apiGet<{ payload: ShareLinkPayload }>(`/share-links/${encodeURIComponent(token)}`)
       .then(({ payload }) => {
+        if (payload.simulation) {
+          const simulation = new URLSearchParams({
+            action: payload.simulation.action,
+            target: payload.simulation.targetId,
+            intensity: String(payload.simulation.intensity),
+            horizon: String(payload.simulation.horizonHours)
+          });
+          navigate(`/simulator?${simulation.toString()}`, { replace: true });
+          return;
+        }
         const next = new URLSearchParams();
         if (payload.entityId) next.set('entity', payload.entityId);
         if (payload.category) next.set('category', payload.category);
         if (payload.q) next.set('q', payload.q);
+        if (payload.page) next.set('page', String(payload.page));
         navigate(`/catalog?${next.toString()}`, { replace: true });
       })
       .catch(() => {

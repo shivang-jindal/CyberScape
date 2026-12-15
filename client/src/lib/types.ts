@@ -38,6 +38,12 @@ export interface ShareLinkPayload {
   category?: string;
   q?: string;
   page?: number;
+  simulation?: {
+    action: string;
+    targetId: string;
+    intensity: number;
+    horizonHours: number;
+  };
 }
 
 export interface VersionResponse {

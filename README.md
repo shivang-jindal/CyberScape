@@ -28,7 +28,7 @@ The repository is a complete open-source product:
 
 ## Resilience studies
 
-CyberScape supports tabletop resilience planning. Create a named study with explicit assumptions and a seed, run an outage or rerouting exercise with that seed, and retain/export the resulting model report. The catalogue is a deterministic illustrative topology; it is not a live map of Internet assets or telemetry. Results must be validated against operator data before operational decisions. Studies are stored in `.data/workspaces.json` (override with `WORKSPACE_FILE`) on the server installation. This file is single-installation storage, not accounts or cloud collaboration.
+CyberScape supports tabletop resilience planning. Create a named study with explicit assumptions and a seed, run an outage or rerouting exercise with that seed, and retain/export the resulting model report. Studies can be edited after creation, individual runs can be inspected, replayed, or removed, and the whole study exports as a Markdown report. The catalogue is a deterministic illustrative topology; it is not a live map of Internet assets or telemetry. Results must be validated against operator data before operational decisions. Studies are stored in `.data/workspaces.json` (override with `WORKSPACE_FILE`) on the server installation. This file is single-installation storage, not accounts or cloud collaboration.
 
 ---
 
@@ -67,6 +67,12 @@ Some sections below describe the original product vision and aspirational capabi
 ### Assistant and integrations
 19. **Intent-aware architect** — focuses assets, opens pages, and queues simulations from natural language.
 20. **Structured API** — every capability is available headlessly under `/api/v1`.
+
+### Resilience studies
+21. **Editable studies** — rename a study, change its seed, or revise its assumptions after creation.
+22. **Saved-run inspection** — expand a saved run for its impact score, timeline, cascade, and recommendations, replay it in the simulator, or remove it.
+23. **Portable reports** — export a study as a Markdown report with its assumptions, every run, timeline tables, and recommendations.
+24. **Scenario links** — encode a complete simulator scenario (action, target, intensity, horizon) as a shareable, schema-validated link.
 
 ---
 
@@ -118,8 +124,17 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
 | `POST` | `/api/v1/simulate` | Run a deterministic intervention |
 | `POST` | `/api/v1/ai/chat` | Architect reply plus actions |
-| `POST` | `/api/v1/share-links` | Encode a shareable view |
+| `POST` | `/api/v1/share-links` | Encode a shareable view or simulator scenario |
 | `GET` | `/api/v1/share-links/:token` | Decode a shareable view |
+| `GET` | `/api/v1/workspaces` | List saved studies |
+| `POST` | `/api/v1/workspaces` | Create a study |
+| `GET` | `/api/v1/workspaces/:id` | One study with its saved runs |
+| `PATCH` | `/api/v1/workspaces/:id` | Update study name, seed, or notes |
+| `DELETE` | `/api/v1/workspaces/:id` | Delete a study and its runs |
+| `POST` | `/api/v1/workspaces/:id/runs` | Run a scenario and save it to the study |
+| `DELETE` | `/api/v1/workspaces/:id/runs/:runId` | Remove one saved run |
+| `GET` | `/api/v1/workspaces/:id/report` | Render the study as a Markdown report |
+| `POST` | `/api/v1/network/bgp-state` | Fetch a RIPE RIS route observation |
 
 Validation failures return `400` with a machine-readable `issues` array.
 Unknown routes return a structured `404`, and unexpected failures never leak
@@ -153,8 +168,9 @@ port; the engine has no I/O and can be imported anywhere.
 ## Testing
 
 The suite covers deterministic generation, filtering, pagination, risk scoring,
-simulation bounds, share-link round-trips, assistant intents, validation, and
-every public endpoint:
+simulation bounds, share-link round-trips (including simulator scenarios),
+assistant intents, study lifecycle (create, update, run, remove), Markdown
+reports, validation, and every public endpoint:
 
 ```bash
 npm test

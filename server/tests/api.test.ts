@@ -118,6 +118,61 @@ describe('simulation API', () => {
   });
 });
 
+describe('study workspace API', () => {
+  it('updates a study, exposes it, and removes a saved run', async () => {
+    const created = await request(app)
+      .post('/api/v1/workspaces')
+      .send({ name: 'Lifecycle study', seed: 'seed-lifecycle', notes: 'initial assumption' })
+      .expect(201);
+    const id = created.body.project.id as string;
+
+    const fetched = await request(app).get(`/api/v1/workspaces/${id}`).expect(200);
+    expect(fetched.body.project.name).toBe('Lifecycle study');
+
+    const renamed = await request(app).patch(`/api/v1/workspaces/${id}`).send({ name: 'Updated study' }).expect(200);
+    expect(renamed.body.project).toMatchObject({ name: 'Updated study', seed: 'seed-lifecycle', notes: 'initial assumption' });
+
+    const annotated = await request(app).patch(`/api/v1/workspaces/${id}`).send({ notes: 'revised assumption' }).expect(200);
+    expect(annotated.body.project).toMatchObject({ name: 'Updated study', notes: 'revised assumption' });
+
+    await request(app).patch(`/api/v1/workspaces/${id}`).send({}).expect(400);
+
+    const saved = await request(app)
+      .post(`/api/v1/workspaces/${id}/runs`)
+      .send({ action: 'cable_cut', targetId: first.id, intensity: 0.5, horizonHours: 12 })
+      .expect(201);
+    const runId = saved.body.project.runs[0].id as string;
+
+    const removed = await request(app).delete(`/api/v1/workspaces/${id}/runs/${runId}`).expect(200);
+    expect(removed.body.project.runs).toHaveLength(0);
+
+    await request(app).get('/api/v1/workspaces/missing-project').expect(404);
+    await request(app).delete(`/api/v1/workspaces/${id}`).expect(204);
+  });
+
+  it('renders a portable Markdown study report', async () => {
+    const created = await request(app)
+      .post('/api/v1/workspaces')
+      .send({ name: 'Report study', seed: 'seed-report', notes: 'Validate the report.' })
+      .expect(201);
+    const id = created.body.project.id as string;
+
+    await request(app)
+      .post(`/api/v1/workspaces/${id}/runs`)
+      .send({ action: 'cable_cut', targetId: first.id, seed: 'seed-report', intensity: 0.7, horizonHours: 24 })
+      .expect(201);
+
+    const report = await request(app).get(`/api/v1/workspaces/${id}/report`).expect(200);
+    expect(report.body.filename).toBe('report-study-study-report.md');
+    expect(report.body.markdown).toContain('# Study report: Report study');
+    expect(report.body.markdown).toContain('Validate the report.');
+    expect(report.body.markdown).toContain('Cable cut');
+    expect(report.body.markdown).toContain('| Hour | Availability | Load | Risk |');
+
+    await request(app).delete(`/api/v1/workspaces/${id}`).expect(204);
+  });
+});
+
 describe('assistant API', () => {
   it('answers with actions', async () => {
     const response = await request(app)
@@ -149,6 +204,21 @@ describe('share links', () => {
   it('rejects an invalid token', async () => {
     const response = await request(app).get('/api/v1/share-links/not-a-token').expect(400);
     expect(response.body.error.code).toBe('INVALID_SHARE_LINK');
+  });
+
+  it('round-trips a simulation scenario', async () => {
+    const created = await request(app)
+      .post('/api/v1/share-links')
+      .send({ simulation: { action: 'ddos', targetId: first.id, intensity: 0.8, horizonHours: 36 } })
+      .expect(201);
+
+    const decoded = await request(app).get(`/api/v1/share-links/${created.body.token}`).expect(200);
+    expect(decoded.body.payload.simulation).toEqual({
+      action: 'ddos',
+      targetId: first.id,
+      intensity: 0.8,
+      horizonHours: 36
+    });
   });
 });
 
