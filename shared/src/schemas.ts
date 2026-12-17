@@ -134,3 +134,28 @@ export type ChatResponse = z.infer<typeof chatResponseSchema>;
 export type ShareLink = z.infer<typeof shareLinkSchema>;
 export type SimulationShare = z.infer<typeof simulationShareSchema>;
 export type AnalyticsSummary = z.infer<typeof analyticsSummarySchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Auth                                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** A Firebase ID token is a JWT; bound its size before any parsing. */
+export const googleSignInSchema = z.object({
+  idToken: z.string().trim().min(20).max(10_000)
+});
+
+export const sessionUserSchema = z.object({
+  id: z.string().min(1),
+  email: z.string().email(),
+  displayName: z.string().min(1).max(120),
+  createdAt: z.string()
+});
+
+/** The payload every auth endpoint returns for a signed-in caller. */
+export const authSessionSchema = z.object({
+  user: sessionUserSchema
+});
+
+export type GoogleSignIn = z.infer<typeof googleSignInSchema>;
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+export type AuthSession = z.infer<typeof authSessionSchema>;
