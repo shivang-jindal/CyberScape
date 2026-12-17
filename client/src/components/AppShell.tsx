@@ -1,3 +1,4 @@
+import { LogoMark } from './LogoMark';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -154,7 +155,7 @@ export function AppShell() {
       >
         <div className={cx('flex h-16 items-center gap-2.5 border-b border-line px-4', collapsed && 'justify-center px-2')}>
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500">
-            <Network className="h-5 w-5 text-on-brand" aria-hidden="true" />
+            <LogoMark />
           </div>
           {!collapsed ? (
             <div className="min-w-0">
