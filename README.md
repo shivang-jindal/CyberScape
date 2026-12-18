@@ -94,6 +94,12 @@ Some sections below describe the original product vision and aspirational capabi
 23. **Portable reports** — export a study as a Markdown report with its assumptions, every run, timeline tables, and recommendations.
 24. **Scenario links** — encode a complete simulator scenario (action, target, intensity, horizon) as a shareable, schema-validated link.
 
+### Failure analysis
+25. **Dependency graph** — a connected, seeded topology of the whole atlas (backhaul ring plus peering, power, landing, and transit mesh links) with redundancy, capacity, and latency per link, filterable to a neighbourhood.
+26. **Blast radius** — remove one asset and measure what each remaining node loses: no path left is critical, a longer detour is high/medium/low, and every impact carries the path that used to serve it.
+27. **Resilience scoring** — every asset scored across declared resilience, topology redundancy, path diversity, exposure, and capacity headroom, with a grade, its weakest component, and a targeted recommendation.
+28. **Incident drill report** — a downloadable Markdown drill for one failure: summary, impacted assets with paths, topology snapshot, origin resilience, recommended actions, and provenance.
+
 ---
 
 ## Quick start
@@ -142,6 +148,10 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/catalog` | Search and filter assets |
 | `GET` | `/api/v1/catalog/:id` | Detail with history and related assets |
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
+| `GET` | `/api/v1/analytics/resilience` | Per-asset resilience scores, grades, and recommendations |
+| `GET` | `/api/v1/topology/graph` | Dependency graph (optionally a neighbourhood) |
+| `POST` | `/api/v1/topology/blast-radius` | What breaks when one asset fails |
+| `POST` | `/api/v1/topology/blast-radius/report` | Markdown incident drill report for one failure |
 | `POST` | `/api/v1/simulate` | Run a deterministic intervention |
 | `POST` | `/api/v1/ai/chat` | Architect reply plus actions |
 | `POST` | `/api/v1/share-links` | Encode a shareable view or simulator scenario |
@@ -188,9 +198,10 @@ port; the engine has no I/O and can be imported anywhere.
 ## Testing
 
 The suite covers deterministic generation, filtering, pagination, risk scoring,
-simulation bounds, share-link round-trips (including simulator scenarios),
-assistant intents, study lifecycle (create, update, run, remove), Markdown
-reports, validation, and every public endpoint:
+the dependency topology, blast-radius propagation, resilience scoring, drill
+reports, simulation bounds, share-link round-trips (including simulator
+scenarios), assistant intents, study lifecycle (create, update, run, remove),
+Markdown reports, validation, and every public endpoint:
 
 ```bash
 npm test

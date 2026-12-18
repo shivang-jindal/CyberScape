@@ -7,6 +7,7 @@ import { useAuth } from './lib/auth';
 import { OverviewPage } from './pages/OverviewPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { NetworkObservationsPage } from './pages/NetworkObservationsPage';
+import { BlastRadiusPage } from './pages/BlastRadiusPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
 import { AssistantPage } from './pages/AssistantPage';
@@ -44,6 +45,7 @@ export const routes: RouteObject[] = [
       { path: 'overview', element: <Navigate to="/" replace /> },
       { path: 'catalog', element: <CatalogPage /> },
       { path: 'network', element: <NetworkObservationsPage /> },
+      { path: 'blast-radius', element: <BlastRadiusPage /> },
       { path: 'simulator', element: <SimulatorPage /> },
       {
         path: 'workspaces',

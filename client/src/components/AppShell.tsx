@@ -17,6 +17,7 @@ import {
   Network,
   Settings as SettingsIcon,
   Sparkles,
+  Waypoints,
   X
 } from 'lucide-react';
 
@@ -33,6 +34,7 @@ const ICONS = {
   overview: LayoutDashboard,
   catalog: Globe2,
   network: NetworkIcon,
+  blastRadius: Waypoints,
   simulator: FlaskConical,
   projects: FolderKanban,
   assistant: Sparkles,
@@ -43,6 +45,7 @@ const PATH_TITLES: Record<string, string> = {
   '/': 'Overview',
   '/catalog': PRODUCT.catalogueName,
   '/network': 'Observed BGP routes',
+  '/blast-radius': 'Blast radius',
   '/simulator': 'Simulation lab',
   '/workspaces': 'Network studies',
   '/assistant': PRODUCT.assistantNameTitle,

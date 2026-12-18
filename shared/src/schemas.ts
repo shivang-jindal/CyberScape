@@ -125,6 +125,132 @@ export const analyticsSummarySchema = z.object({
   )
 });
 
+/* -------------------------------------------------------------------------- */
+/* Topology, blast radius, resilience, drill report                            */
+/* -------------------------------------------------------------------------- */
+
+export const EDGE_RELATIONS = ['backhaul', 'peering', 'transit', 'landing', 'power', 'protection'] as const;
+export const IMPACT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
+export const RESILIENCE_GRADES = ['A', 'B', 'C', 'D', 'F'] as const;
+
+export const topologyQuerySchema = z.object({
+  focusId: z.string().min(1).max(120).optional(),
+  hops: z.coerce.number().int().min(1).max(4).default(2)
+});
+
+export const topologyNodeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  region: z.string().min(1),
+  status: z.enum(STATUSES),
+  risk: z.number().min(0).max(100)
+});
+
+export const topologyEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  relation: z.enum(EDGE_RELATIONS),
+  capacityGbps: z.number().nonnegative(),
+  latencyMs: z.number().nonnegative(),
+  redundancy: z.enum(['single', 'dual', 'protected'])
+});
+
+export const topologyGraphSchema = z.object({
+  nodes: z.array(topologyNodeSchema),
+  edges: z.array(topologyEdgeSchema),
+  focusId: z.string().nullable(),
+  summary: z.object({
+    nodes: z.number().int().nonnegative(),
+    edges: z.number().int().nonnegative(),
+    protectedEdges: z.number().int().nonnegative(),
+    singleHomedEdges: z.number().int().nonnegative()
+  })
+});
+
+export const blastRadiusRequestSchema = z.object({
+  assetId: z.string().min(1).max(120),
+  intensity: z.number().min(0).max(1).default(0.7),
+  maxHops: z.number().int().min(1).max(4).default(3)
+});
+
+export const blastRadiusImpactSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  region: z.string().min(1),
+  hop: z.number().int().positive(),
+  severity: z.enum(IMPACT_SEVERITIES),
+  /** Shortest dependency path from the failed asset, origin first. */
+  path: z.array(z.string()).min(1),
+  trafficShare: z.number().min(0).max(100),
+  reason: z.string().min(1)
+});
+
+export const blastRadiusResultSchema = z.object({
+  origin: topologyNodeSchema,
+  intensity: z.number().min(0).max(1),
+  maxHops: z.number().int().min(1).max(4),
+  impacts: z.array(blastRadiusImpactSchema),
+  graph: topologyGraphSchema,
+  summary: z.object({
+    affectedAssets: z.number().int().nonnegative(),
+    criticalAssets: z.number().int().nonnegative(),
+    isolatedAssets: z.number().int().nonnegative(),
+    reach: z.number().int().nonnegative(),
+    trafficAtRisk: z.number().min(0).max(100),
+    resilienceScore: z.number().min(0).max(100)
+  }),
+  recommendations: z.array(z.string()).min(1)
+});
+
+export const resilienceComponentSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  score: z.number().min(0).max(100),
+  weight: z.number().min(0).max(1),
+  detail: z.string().min(1)
+});
+
+export const resilienceEntrySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  region: z.string().min(1),
+  status: z.enum(STATUSES),
+  score: z.number().min(0).max(100),
+  grade: z.enum(RESILIENCE_GRADES),
+  components: z.array(resilienceComponentSchema).min(1),
+  recommendation: z.string().min(1)
+});
+
+export const resilienceReportSchema = z.object({
+  averageScore: z.number().min(0).max(100),
+  byGrade: z.record(z.number().int().nonnegative()),
+  items: z.array(resilienceEntrySchema)
+});
+
+export const drillReportSchema = z.object({
+  assetId: z.string().min(1),
+  assetName: z.string().min(1),
+  filename: z.string().min(1),
+  markdown: z.string().min(1),
+  generatedAt: z.string()
+});
+
+export type TopologyQuery = z.infer<typeof topologyQuerySchema>;
+export type TopologyNode = z.infer<typeof topologyNodeSchema>;
+export type TopologyEdge = z.infer<typeof topologyEdgeSchema>;
+export type TopologyGraph = z.infer<typeof topologyGraphSchema>;
+export type BlastRadiusRequest = z.infer<typeof blastRadiusRequestSchema>;
+export type BlastRadiusImpact = z.infer<typeof blastRadiusImpactSchema>;
+export type BlastRadiusResult = z.infer<typeof blastRadiusResultSchema>;
+export type ResilienceComponent = z.infer<typeof resilienceComponentSchema>;
+export type ResilienceEntry = z.infer<typeof resilienceEntrySchema>;
+export type ResilienceReport = z.infer<typeof resilienceReportSchema>;
+export type DrillReport = z.infer<typeof drillReportSchema>;
+
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 export type EntityDetail = z.infer<typeof entityDetailSchema>;
 export type SimulationRequest = z.infer<typeof simulationRequestSchema>;

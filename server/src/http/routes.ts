@@ -2,11 +2,14 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 
 import {
+  blastRadiusRequestSchema,
   chatRequestSchema,
   catalogQuerySchema,
   shareLinkSchema,
   simulationRequestSchema,
-  type CatalogQuery
+  topologyQuerySchema,
+  type CatalogQuery,
+  type TopologyQuery
 } from '@cyberscape/shared';
 
 import { asyncHandler, requireAuthenticated, validateBody, validateQuery } from './middleware.js';
@@ -15,19 +18,27 @@ import { workspaceStore } from '../store/workspaceStore.js';
 import { renderStudyReport, studyReportFilename } from '../domain/studyReport.js';
 import {
   analyticsSummary,
+  blastRadius,
   capabilities,
   decodeShareLink,
   encodeShareLink,
   getEntityDetail,
+  incidentDrillReport,
   listEntities,
+  resilienceReport,
   respondToChat,
-  simulate
+  simulate,
+  topologyGraph
 } from '../domain/engine.js';
 
 export const apiRouter = Router();
 
+function validatedQueryOf<T>(req: Request): T {
+  return (req as Request & { validatedQuery: T }).validatedQuery;
+}
+
 function queryOf(req: Request): CatalogQuery {
-  return (req as Request & { validatedQuery: CatalogQuery }).validatedQuery;
+  return validatedQueryOf<CatalogQuery>(req);
 }
 
 apiRouter.get('/v1/version', (_req, res) => {
@@ -52,6 +63,35 @@ apiRouter.get('/v1/catalog/:id', (req, res, next) => {
 
 apiRouter.get('/v1/analytics/summary', (_req, res) => {
   res.json(analyticsSummary());
+});
+
+apiRouter.get('/v1/analytics/resilience', (_req, res) => {
+  res.json(resilienceReport());
+});
+
+apiRouter.get('/v1/topology/graph', validateQuery(topologyQuerySchema), (req, res, next) => {
+  try {
+    const query = validatedQueryOf<TopologyQuery>(req);
+    res.json(topologyGraph(query.focusId, query.hops));
+  } catch (error) {
+    next(error);
+  }
+});
+
+apiRouter.post('/v1/topology/blast-radius', validateBody(blastRadiusRequestSchema), (req, res, next) => {
+  try {
+    res.status(201).json(blastRadius(req.body));
+  } catch (error) {
+    next(error);
+  }
+});
+
+apiRouter.post('/v1/topology/blast-radius/report', validateBody(blastRadiusRequestSchema), (req, res, next) => {
+  try {
+    res.status(201).json(incidentDrillReport(req.body));
+  } catch (error) {
+    next(error);
+  }
 });
 
 const bgpInput = z.object({ resource: z.string().trim().regex(/^(?:AS)?[0-9]{1,10}$/i), projectId: z.string().uuid().optional() });

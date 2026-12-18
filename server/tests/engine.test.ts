@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, CATEGORIES, ENTITIES, analyticsSummarySchema, chatResponseSchema, entityDetailSchema, simulationResultSchema } from '@cyberscape/shared';
+import {
+  ACTIONS,
+  CATEGORIES,
+  ENTITIES,
+  analyticsSummarySchema,
+  blastRadiusResultSchema,
+  chatResponseSchema,
+  drillReportSchema,
+  entityDetailSchema,
+  resilienceReportSchema,
+  simulationResultSchema,
+  topologyGraphSchema
+} from '@cyberscape/shared';
 
 import {
   analyticsSummary,
+  blastRadius,
   createRng,
   decodeShareLink,
   encodeShareLink,
   getEntityDetail,
   hashSeed,
+  incidentDrillReport,
   listEntities,
+  resilienceReport,
   respondToChat,
   riskScore,
-  simulate
+  simulate,
+  topologyGraph
 } from '../src/domain/engine.js';
 
 const target = ENTITIES[0];
@@ -180,5 +196,120 @@ describe('assistant', () => {
     const reply = respondToChat({ message: 'hello', model: 'cyberscape-1' });
     expect(reply.message).toContain('CyberScape');
     expect(reply.conversationId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+describe('dependency topology', () => {
+  it('builds a connected, deterministic graph for the whole atlas', () => {
+    const graph = topologyGraph();
+    expect(topologyGraphSchema.safeParse(graph).success).toBe(true);
+    expect(graph.nodes).toHaveLength(ENTITIES.length);
+    expect(graph.edges.length).toBeGreaterThanOrEqual(ENTITIES.length);
+    expect(graph.focusId).toBeNull();
+    expect(topologyGraph()).toEqual(graph);
+
+    // Every node is reachable: the ring guarantees a connected network.
+    const adjacency = new Map<string, string[]>();
+    for (const node of graph.nodes) adjacency.set(node.id, []);
+    for (const edge of graph.edges) {
+      adjacency.get(edge.source)?.push(edge.target);
+      adjacency.get(edge.target)?.push(edge.source);
+    }
+    const seen = new Set([graph.nodes[0]!.id]);
+    const queue = [graph.nodes[0]!.id];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      for (const next of adjacency.get(current) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    expect(seen.size).toBe(ENTITIES.length);
+  });
+
+  it('narrows to a neighbourhood and rejects unknown focus assets', () => {
+    const graph = topologyGraph(target.id, 1);
+    expect(graph.focusId).toBe(target.id);
+    expect(graph.nodes.map((node) => node.id)).toContain(target.id);
+    expect(graph.nodes.length).toBeLessThanOrEqual(topologyGraph().nodes.length);
+    expect(() => topologyGraph('missing-asset')).toThrowError(/No asset/);
+  });
+});
+
+describe('blast radius', () => {
+  const request = { assetId: target.id, intensity: 0.8, maxHops: 3 };
+
+  it('is deterministic and schema valid', () => {
+    const first = blastRadius(request);
+    const second = blastRadius(request);
+    expect(blastRadiusResultSchema.safeParse(first).success).toBe(true);
+    expect(second.impacts).toEqual(first.impacts);
+    expect(second.summary).toEqual(first.summary);
+    expect(first.origin.id).toBe(target.id);
+    expect(first.recommendations.length).toBeGreaterThan(0);
+    expect(first.graph.focusId).toBe(target.id);
+  });
+
+  it('explains every impact with a path and bounded numbers', () => {
+    const result = blastRadius(request);
+    for (const impact of result.impacts) {
+      expect(impact.path[0]).toBe(target.name);
+      expect(impact.path[impact.path.length - 1]).toBe(impact.name);
+      expect(impact.hop).toBeGreaterThanOrEqual(1);
+      expect(impact.hop).toBeLessThanOrEqual(request.maxHops);
+      expect(impact.trafficShare).toBeGreaterThanOrEqual(0);
+      expect(impact.trafficShare).toBeLessThanOrEqual(100);
+      expect(impact.reason.length).toBeGreaterThan(10);
+    }
+    for (const value of [
+      result.summary.trafficAtRisk,
+      result.summary.resilienceScore
+    ]) {
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(100);
+    }
+    expect(result.summary.affectedAssets).toBe(result.impacts.length);
+  });
+
+  it('rejects unknown assets', () => {
+    expect(() => blastRadius({ ...request, assetId: 'not-real' })).toThrowError(/No asset/);
+  });
+});
+
+describe('resilience report', () => {
+  it('scores every asset with a weakest component and a recommendation', () => {
+    const report = resilienceReport();
+    expect(resilienceReportSchema.safeParse(report).success).toBe(true);
+    expect(report.items).toHaveLength(ENTITIES.length);
+    expect(report.items.map((item) => item.id).sort()).toEqual(ENTITIES.map((entity) => entity.id).sort());
+    expect(report.averageScore).toBeGreaterThanOrEqual(0);
+    expect(report.averageScore).toBeLessThanOrEqual(100);
+    expect(Object.values(report.byGrade).reduce((sum, count) => sum + count, 0)).toBe(ENTITIES.length);
+    for (const item of report.items) {
+      expect(item.components).toHaveLength(5);
+      expect(item.recommendation.length).toBeGreaterThan(10);
+      expect(['A', 'B', 'C', 'D', 'F']).toContain(item.grade);
+      const weighted = item.components.reduce((sum, component) => sum + component.score * component.weight, 0);
+      expect(item.score).toBeCloseTo(weighted, 0);
+    }
+    const scores = report.items.map((item) => item.score);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+  });
+});
+
+describe('incident drill report', () => {
+  it('renders a Markdown drill with the blast radius and resilience sections', () => {
+    const report = incidentDrillReport({ assetId: target.id, intensity: 0.9, maxHops: 3 });
+    expect(drillReportSchema.safeParse(report).success).toBe(true);
+    expect(report.assetId).toBe(target.id);
+    expect(report.filename).toBe(`cyberscape-drill-${target.id}.md`);
+    expect(report.markdown).toContain('# CyberScape incident drill report');
+    expect(report.markdown).toContain('## Blast-radius summary');
+    expect(report.markdown).toContain('## Impacted assets');
+    expect(report.markdown).toContain('## Recommended actions');
+    expect(report.markdown).toContain('## Provenance');
+    expect(report.markdown).toContain(target.name);
   });
 });

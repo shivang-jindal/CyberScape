@@ -248,3 +248,53 @@ describe('unknown routes', () => {
     expect(response.body.error.code).toBe('NOT_FOUND');
   });
 });
+
+describe('topology, blast radius and resilience API', () => {
+  it('serves the dependency graph and a focused neighbourhood', async () => {
+    const graph = await authed().get('/api/v1/topology/graph').expect(200);
+    expect(graph.body.nodes).toHaveLength(ENTITIES.length);
+    expect(graph.body.edges.length).toBeGreaterThan(0);
+
+    const focused = await authed().get(`/api/v1/topology/graph?focusId=${first.id}&hops=1`).expect(200);
+    expect(focused.body.focusId).toBe(first.id);
+    expect(focused.body.nodes.map((node: { id: string }) => node.id)).toContain(first.id);
+
+    const invalid = await authed().get('/api/v1/topology/graph?focusId=nope').expect(404);
+    expect(invalid.body.error.code).toBe('ENTITY_NOT_FOUND');
+    await authed().get('/api/v1/topology/graph?hops=9').expect(400);
+  });
+
+  it('analyses what breaks when an asset fails', async () => {
+    const response = await authed()
+      .post('/api/v1/topology/blast-radius')
+      .send({ assetId: first.id, intensity: 0.7, maxHops: 3 })
+      .expect(201);
+    expect(response.body.origin.id).toBe(first.id);
+    expect(response.body.summary.affectedAssets).toBe(response.body.impacts.length);
+    expect(response.body.recommendations.length).toBeGreaterThan(0);
+
+    const invalid = await authed()
+      .post('/api/v1/topology/blast-radius')
+      .send({ assetId: first.id, intensity: 3 })
+      .expect(400);
+    expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+    await authed().post('/api/v1/topology/blast-radius').send({ assetId: 'nope' }).expect(404);
+  });
+
+  it('scores resilience across the atlas', async () => {
+    const response = await authed().get('/api/v1/analytics/resilience').expect(200);
+    expect(response.body.items).toHaveLength(ENTITIES.length);
+    expect(Object.keys(response.body.byGrade).sort()).toEqual(['A', 'B', 'C', 'D', 'F']);
+    expect(response.body.items[0].recommendation).toEqual(expect.any(String));
+  });
+
+  it('exports an incident drill report', async () => {
+    const response = await authed()
+      .post('/api/v1/topology/blast-radius/report')
+      .send({ assetId: first.id, intensity: 0.5, maxHops: 2 })
+      .expect(201);
+    expect(response.body.filename).toBe(`cyberscape-drill-${first.id}.md`);
+    expect(response.body.markdown).toContain('# CyberScape incident drill report');
+    expect(response.body.markdown).toContain('## Blast-radius summary');
+  });
+});
