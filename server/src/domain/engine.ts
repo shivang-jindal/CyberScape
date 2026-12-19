@@ -21,6 +21,7 @@ import {
   analyticsSummarySchema,
   blastRadiusResultSchema,
   chatResponseSchema,
+  chokepointReportSchema,
   drillReportSchema,
   entityDetailSchema,
   resilienceReportSchema,
@@ -35,6 +36,7 @@ import {
   type CatalogQuery,
   type ChatRequest,
   type ChatResponse,
+  type ChokepointReport,
   type DrillReport,
   type EntityDetail,
   type ResilienceEntry,
@@ -704,6 +706,67 @@ export function resilienceReport(): ResilienceReport {
 /* -------------------------------------------------------------------------- */
 
 /** A printable Markdown drill report for one blast-radius analysis. */
+/** Pairwise shortest-path distances, optionally with one node removed. */
+function allPairsDistances(removed?: string): Map<string, Map<string, number>> {
+  const result = new Map<string, Map<string, number>>();
+  for (const entity of ENTITIES) {
+    if (entity.id === removed) continue;
+    result.set(entity.id, bfs(entity.id, removed).distance);
+  }
+  return result;
+}
+
+/**
+ * Which assets are chokepoints in the whole topology: remove one asset and
+ * measure how much longer every remaining route becomes (or whether it
+ * disappears). A high extra-hop count means many routes detour through it.
+ */
+export function chokepointReport(): ChokepointReport {
+  const baseline = allPairsDistances();
+  const ids = ENTITIES.map((entity) => entity.id);
+
+  const items = ENTITIES.map((entity) => {
+    const without = allPairsDistances(entity.id);
+    let extraHops = 0;
+    let severedPairs = 0;
+    for (let i = 0; i < ids.length; i += 1) {
+      const source = ids[i];
+      if (!source || source === entity.id) continue;
+      for (let j = i + 1; j < ids.length; j += 1) {
+        const target = ids[j];
+        if (!target || target === entity.id) continue;
+        const before = baseline.get(source)?.get(target);
+        if (before === undefined) continue;
+        const after = without.get(source)?.get(target);
+        if (after === undefined) severedPairs += 1;
+        else extraHops += after - before;
+      }
+    }
+    return {
+      id: entity.id,
+      name: entity.name,
+      category: entity.category,
+      region: entity.region,
+      status: entity.status,
+      risk: riskScore(entity),
+      extraHops,
+      severedPairs
+    };
+  }).sort(
+    (a, b) =>
+      b.severedPairs - a.severedPairs ||
+      b.extraHops - a.extraHops ||
+      a.name.localeCompare(b.name)
+  );
+
+  return chokepointReportSchema.parse({
+    total: items.length,
+    worst: items[0]?.id ?? null,
+    averageExtraHops: round(items.reduce((sum, item) => sum + item.extraHops, 0) / Math.max(1, items.length)),
+    items
+  });
+}
+
 export function incidentDrillReport(request: BlastRadiusRequest): DrillReport {
   const analysis = blastRadius(request);
   const resilience = resilienceEntryFor(

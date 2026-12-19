@@ -93,6 +93,13 @@ describe('catalogue API', () => {
     expect(response.body.total).toBe(ENTITIES.length);
     expect(response.body.topRisks).toHaveLength(5);
   });
+
+  it('ranks topology chokepoints', async () => {
+    const response = await authed().get('/api/v1/analytics/chokepoints').expect(200);
+    expect(response.body.items).toHaveLength(ENTITIES.length);
+    expect(response.body.worst).toBe(response.body.items[0].id);
+    expect(response.body.items[0].extraHops).toBeGreaterThan(0);
+  });
 });
 
 describe('simulation API', () => {

@@ -282,6 +282,34 @@ export const authSessionSchema = z.object({
   user: sessionUserSchema
 });
 
+/* -------------------------------------------------------------------------- */
+/* Topology chokepoints                                                       */
+/* -------------------------------------------------------------------------- */
+
+/** One asset's criticality as a cut point of the topology. */
+export const chokepointEntrySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.enum(CATEGORIES),
+  region: z.enum(REGIONS),
+  status: z.enum(STATUSES),
+  risk: z.number().min(0).max(100),
+  /** Extra hops summed over every remaining ordered route when this asset fails. */
+  extraHops: z.number().int().nonnegative(),
+  /** Route pairs that lose connectivity entirely when this asset fails. */
+  severedPairs: z.number().int().nonnegative()
+});
+
+export const chokepointReportSchema = z.object({
+  total: z.number().int().nonnegative(),
+  worst: z.string().nullable(),
+  averageExtraHops: z.number().nonnegative(),
+  items: z.array(chokepointEntrySchema)
+});
+
+export type ChokepointEntry = z.infer<typeof chokepointEntrySchema>;
+export type ChokepointReport = z.infer<typeof chokepointReportSchema>;
+
 export type GoogleSignIn = z.infer<typeof googleSignInSchema>;
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 export type AuthSession = z.infer<typeof authSessionSchema>;

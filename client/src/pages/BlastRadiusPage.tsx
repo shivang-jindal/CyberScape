@@ -4,6 +4,7 @@ import { Download, Loader2, Play, ShieldAlert, Waypoints } from 'lucide-react';
 
 import type {
   BlastRadiusResult,
+  ChokepointReport,
   DrillReport,
   ResilienceReport,
   TopologyNode
@@ -144,6 +145,12 @@ export function BlastRadiusPage() {
   const resilience = useQuery({
     queryKey: ['resilience'],
     queryFn: () => apiGet<ResilienceReport>('/analytics/resilience'),
+    staleTime: 60_000
+  });
+
+  const chokepoints = useQuery({
+    queryKey: ['chokepoints'],
+    queryFn: () => apiGet<ChokepointReport>('/analytics/chokepoints'),
     staleTime: 60_000
   });
 
@@ -319,6 +326,57 @@ export function BlastRadiusPage() {
           </p>
         </div>
       )}
+
+      <Panel
+        title="Topology chokepoints"
+        description="Every asset removed in turn: the extra hops the remaining routes absorb, and the routes that would be severed. Higher is more critical."
+        actions={
+          chokepoints.data?.worst ? (
+            <span className="chip">Worst: {chokepoints.data.worst.replace(/-/g, ' ')}</span>
+          ) : null
+        }
+      >
+        {chokepoints.isPending ? (
+          <Spinner label="Cutting the topology…" />
+        ) : chokepoints.isError ? (
+          <ErrorNote message={(chokepoints.error as Error).message} onRetry={() => chokepoints.refetch()} />
+        ) : (
+          <ul className="space-y-2">
+            {chokepoints.data?.items.slice(0, 6).map((item, index) => (
+              <li key={item.id} className="rounded-xl border border-line bg-surface-sunken/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-2xs text-ink-faint">{String(index + 1).padStart(2, '0')}</span>
+                  <button
+                    type="button"
+                    className="text-sm font-semibold text-ink transition-colors hover:text-brand-200"
+                    onClick={() => {
+                      setAssetId(item.id);
+                      analysis.mutate(item.id);
+                    }}
+                  >
+                    {item.name}
+                  </button>
+                  <span className="text-2xs text-ink-faint">{item.category} · {item.region}</span>
+                  <span className="ml-auto font-mono text-2xs text-ink-muted">
+                    +{item.extraHops} hops{item.severedPairs > 0 ? ` · ${item.severedPairs} severed` : ''}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5">
+                  <div
+                    className="h-full rounded-full bg-brand-400"
+                    style={{
+                      width: `${Math.max(
+                        3,
+                        (item.extraHops / Math.max(1, chokepoints.data?.items[0]?.extraHops ?? 1)) * 100
+                      )}%`
+                    }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
       <Panel
         title="Resilience scoring"

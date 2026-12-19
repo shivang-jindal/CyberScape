@@ -99,6 +99,7 @@ Some sections below describe the original product vision and aspirational capabi
 26. **Blast radius** — remove one asset and measure what each remaining node loses: no path left is critical, a longer detour is high/medium/low, and every impact carries the path that used to serve it.
 27. **Resilience scoring** — every asset scored across declared resilience, topology redundancy, path diversity, exposure, and capacity headroom, with a grade, its weakest component, and a targeted recommendation.
 28. **Incident drill report** — a downloadable Markdown drill for one failure: summary, impacted assets with paths, topology snapshot, origin resilience, recommended actions, and provenance.
+29. **Topology chokepoints** — every asset cut in turn to measure the extra hops the remaining routes absorb and the route pairs that lose connectivity, ranked so the most critical asset is first and one click re-runs its blast radius.
 
 ---
 
@@ -149,6 +150,7 @@ All endpoints are under `/api/v1` and validate input with Zod.
 | `GET` | `/api/v1/catalog/:id` | Detail with history and related assets |
 | `GET` | `/api/v1/analytics/summary` | Portfolio analytics |
 | `GET` | `/api/v1/analytics/resilience` | Per-asset resilience scores, grades, and recommendations |
+| `GET` | `/api/v1/analytics/chokepoints` | Assets ranked by route disruption when removed |
 | `GET` | `/api/v1/topology/graph` | Dependency graph (optionally a neighbourhood) |
 | `POST` | `/api/v1/topology/blast-radius` | What breaks when one asset fails |
 | `POST` | `/api/v1/topology/blast-radius/report` | Markdown incident drill report for one failure |

@@ -26,6 +26,7 @@ import {
   incidentDrillReport,
   listEntities,
   resilienceReport,
+  chokepointReport,
   respondToChat,
   simulate,
   topologyGraph
@@ -67,6 +68,11 @@ apiRouter.get('/v1/analytics/summary', (_req, res) => {
 
 apiRouter.get('/v1/analytics/resilience', (_req, res) => {
   res.json(resilienceReport());
+});
+
+/** Rank every asset by how much route length its removal adds. */
+apiRouter.get('/v1/analytics/chokepoints', (_req, res) => {
+  res.json(chokepointReport());
 });
 
 apiRouter.get('/v1/topology/graph', validateQuery(topologyQuerySchema), (req, res, next) => {

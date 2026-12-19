@@ -6,6 +6,7 @@ import {
   analyticsSummarySchema,
   blastRadiusResultSchema,
   chatResponseSchema,
+  chokepointReportSchema,
   drillReportSchema,
   entityDetailSchema,
   resilienceReportSchema,
@@ -16,6 +17,7 @@ import {
 import {
   analyticsSummary,
   blastRadius,
+  chokepointReport,
   createRng,
   decodeShareLink,
   encodeShareLink,
@@ -311,5 +313,30 @@ describe('incident drill report', () => {
     expect(report.markdown).toContain('## Recommended actions');
     expect(report.markdown).toContain('## Provenance');
     expect(report.markdown).toContain(target.name);
+  });
+});
+
+describe('chokepoint report', () => {
+  it('ranks every asset by route disruption and is schema-valid', () => {
+    const report = chokepointReport();
+    expect(chokepointReportSchema.safeParse(report).success).toBe(true);
+    expect(report.total).toBe(ENTITIES.length);
+    expect(report.items).toHaveLength(ENTITIES.length);
+    expect(report.worst).toBe(report.items[0]?.id);
+    for (const item of report.items) {
+      expect(item.extraHops).toBeGreaterThanOrEqual(0);
+      expect(item.severedPairs).toBeGreaterThanOrEqual(0);
+    }
+    const ranked = report.items.map((item) => [item.severedPairs, item.extraHops]);
+    expect(ranked).toEqual(
+      [...ranked].sort((a, b) => (b[0] ?? 0) - (a[0] ?? 0) || (b[1] ?? 0) - (a[1] ?? 0))
+    );
+  });
+
+  it('is deterministic and finds a real cut point', () => {
+    const first = chokepointReport();
+    expect(first).toEqual(chokepointReport());
+    // The topology always contains at least one asset whose removal lengthens routes.
+    expect(first.items[0]?.extraHops).toBeGreaterThan(0);
   });
 });
