@@ -54,7 +54,7 @@ CyberScape supports tabletop resilience planning. Create a named study with expl
 
 ## Current implementation and limits
 
-The Observed Routes workflow queries the RIPE NCC RIPE RIS BGP State API for one AS and shows the response's route count, sampled routes, prefixes, origins, peers, query timestamp, and provider coverage note. RIPE RIS collector visibility is partial; this view is not a complete global routing table and does not identify hijacks or validate RPKI. The bundled atlas, analytics, assistant, and outage simulations use illustrative data and are not a live Internet infrastructure twin. Saved studies are stored on the local server installation.
+The Observed Routes workflow queries the RIPE NCC RIPE RIS BGP State API for one AS and shows the response's route count, sampled routes, prefixes, origins, peers, query timestamp, and provider coverage note. It also groups prefixes by origin AS, so a prefix announced by more than one origin is visible as a triage signal (legitimate for anycast or CDNs, worth checking otherwise). RIPE RIS collector visibility is partial; this view is not a complete global routing table and does not identify hijacks or validate RPKI. The bundled atlas, analytics, assistant, and outage simulations use illustrative data and are not a live Internet infrastructure twin. Saved studies are stored on the local server installation.
 
 Some sections below describe the original product vision and aspirational capabilities. They are not a claim that those functions are implemented. See [SPEC.md](SPEC.md) for the vision and this section for present behavior.
 

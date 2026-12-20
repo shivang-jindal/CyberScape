@@ -17,6 +17,11 @@ type Snapshot = {
   uniquePrefixes: number;
   originCounts: Array<{ asn: string; routes: number }>;
   peerCounts: Array<{ peer: string; routes: number }>;
+  originDiversity: {
+    totalPrefixes: number;
+    multiOriginPrefixes: number;
+    examples: Array<{ prefix: string; origins: string[] }>;
+  };
   routes: Array<{ prefix: string | null; path: string[]; peer: string | null; originAs: string | null }>;
   source: { name: string; url: string; coverage: string };
   registry: { holder: string | null; announced: boolean | null; country: string | null; registry: string | null } | null;
@@ -216,6 +221,41 @@ export function NetworkObservationsPage() {
             <StatCard label="Distinct prefixes" value={snapshot.uniquePrefixes.toLocaleString()} hint="Prefixes in the returned route set" />
             <StatCard label="Returned samples" value={snapshot.sampledRoutes.toLocaleString()} hint="Up to 250 routes shown" />
           </div>
+
+          <Panel
+            title="Origin diversity"
+            description="Prefixes in this response grouped by the origin AS on their routes."
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="chip">{snapshot.originDiversity.multiOriginPrefixes} multi-origin</span>
+              <span className="text-xs text-ink-muted">
+                of {snapshot.originDiversity.totalPrefixes} prefixes with a resolvable origin
+              </span>
+            </div>
+            {snapshot.originDiversity.examples.length ? (
+              <ul className="mt-3 space-y-1">
+                {snapshot.originDiversity.examples.map((row) => (
+                  <li
+                    key={row.prefix}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="font-mono text-ink">{row.prefix}</span>
+                    <span className="font-mono text-ink-muted">
+                      {row.origins.map((asn) => `AS${asn}`).join(' · ')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-xs text-ink-faint">
+                Every prefix in this response resolves to a single origin AS.
+              </p>
+            )}
+            <p className="mt-3 text-3xs text-ink-faint">
+              Multiple origins can be legitimate (anycast, CDNs, traffic engineering) or a sign of a
+              misannouncement. This is a triage signal, not a hijack determination.
+            </p>
+          </Panel>
 
           <Panel
             title={`${snapshot.resource} · BGP snapshot`}

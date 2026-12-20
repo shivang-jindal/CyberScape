@@ -32,6 +32,16 @@ export interface BgpSnapshot {
   uniquePrefixes: number;
   originCounts: Array<{ asn: string; routes: number }>;
   peerCounts: Array<{ peer: string; routes: number }>;
+  /**
+   * How many prefixes are announced by more than one origin AS. A MOAS can be
+   * legitimate (anycast, CDN, traffic engineering) or a misannouncement; this
+   * is a triage signal, not a hijack determination.
+   */
+  originDiversity: {
+    totalPrefixes: number;
+    multiOriginPrefixes: number;
+    examples: Array<{ prefix: string; origins: string[] }>;
+  };
   routes: BgpRouteSample[];
   source: { name: string; url: string; coverage: string };
   registry: { holder: string | null; announced: boolean | null; country: string | null; registry: string | null } | null;
@@ -101,6 +111,19 @@ export async function fetchBgpState(resource: string): Promise<BgpSnapshot> {
     return [...counts.entries()].map(([peer, routes]) => ({ peer, routes })).sort((a, b) => b.routes - a.routes).slice(0, 12);
   };
   const allPrefixes = new Set(data.bgp_state.flatMap((route) => route.target_prefix ? [route.target_prefix] : []));
+  const originsByPrefix = new Map<string, Set<string>>();
+  for (const route of data.bgp_state) {
+    const prefix = route.target_prefix;
+    const origin = route.path.at(-1);
+    if (!prefix || origin === undefined) continue;
+    const origins = originsByPrefix.get(prefix) ?? new Set<string>();
+    origins.add(String(origin));
+    originsByPrefix.set(prefix, origins);
+  }
+  const multiOrigin = [...originsByPrefix.entries()]
+    .filter(([, origins]) => origins.size > 1)
+    .map(([prefix, origins]) => ({ prefix, origins: [...origins].sort() }))
+    .sort((a, b) => b.origins.length - a.origins.length || a.prefix.localeCompare(b.prefix));
   return {
     resource: data.resource ?? resource,
     observedAt: data.query_time ?? null,
@@ -110,6 +133,11 @@ export async function fetchBgpState(resource: string): Promise<BgpSnapshot> {
     uniquePrefixes: allPrefixes.size,
     originCounts: countOrigins(),
     peerCounts: countPeers(),
+    originDiversity: {
+      totalPrefixes: originsByPrefix.size,
+      multiOriginPrefixes: multiOrigin.length,
+      examples: multiOrigin.slice(0, 8)
+    },
     routes,
     source: sourceInfo,
     registry: overview?.success ? {
