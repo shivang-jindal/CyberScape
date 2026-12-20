@@ -43,6 +43,22 @@ afterEach(() => {
 });
 
 describe('RIPE RIS BGP snapshot', () => {
+  it('reports the number of routes it actually returned when the provider page is larger', async () => {
+    stubRipe(
+      Array.from({ length: 400 }, (_, index) => ({
+        target_prefix: `10.${Math.floor(index / 250)}.${index % 250}.0/24`,
+        path: [64500, 64501 + (index % 5), 64600],
+        source_id: `peer-${index % 3}`,
+      })),
+    );
+
+    const snapshot = await fetchBgpState('AS64500');
+    expect(snapshot.routes).toHaveLength(250);
+    expect(snapshot.sampledRoutes).toBe(250);
+    expect(snapshot.routeCount).toBe(400);
+    expect(snapshot.uniquePrefixes).toBe(400);
+  });
+
   it('surfaces prefixes announced by more than one origin AS', async () => {
     stubRipe([
       { target_prefix: '203.0.113.0/24', path: [64500, 64600], source_id: 'peer-1' },

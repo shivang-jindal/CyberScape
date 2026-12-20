@@ -129,7 +129,7 @@ export async function fetchBgpState(resource: string): Promise<BgpSnapshot> {
     observedAt: data.query_time ?? null,
     fetchedAt: new Date().toISOString(),
     routeCount: data.nr_routes ?? data.bgp_state.length,
-    sampledRoutes: data.bgp_state.length,
+    sampledRoutes: routes.length,
     uniquePrefixes: allPrefixes.size,
     originCounts: countOrigins(),
     peerCounts: countPeers(),
